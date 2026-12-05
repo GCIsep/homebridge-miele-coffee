@@ -1,0 +1,60 @@
+{
+  "name": "homebridge-miele-coffee",
+  "displayName": "Miele Coffee",
+  "type": "module",
+  "version": "0.1.0-beta.0",
+  "private": false,
+  "description": "Homebridge plugin para máquinas de café Miele (CM6360) via Miele 3rd Party API: sensor MobileStart e interruptores por bebida.",
+  "license": "Apache-2.0",
+  "author": "GCIsep",
+  "homepage": "https://github.com/GCIsep/homebridge-miele-coffee#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GCIsep/homebridge-miele-coffee.git"
+  },
+  "bugs": {
+    "url": "https://github.com/GCIsep/homebridge-miele-coffee/issues"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "homekit",
+    "miele",
+    "coffee",
+    "cm6360",
+    "mobilestart"
+  ],
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "homebridge-ui",
+    "config.schema.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
+    "homebridge": "^1.8.0 || ^2.0.0"
+  },
+  "scripts": {
+    "build": "rimraf ./dist && tsc",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "watch": "npm run build && npm link && nodemon",
+    "prepublishOnly": "npm run lint && npm test && npm run build"
+  },
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "^2.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.12.0",
+    "eslint": "^10.16.0",
+    "homebridge": "^2.5.1",
+    "nodemon": "^3.1.0",
+    "rimraf": "^6.0.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

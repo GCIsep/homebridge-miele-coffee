@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tgz
+.env
+# Tokens OAuth nunca vão para o repositório
+miele-coffee-tokens.json
+# Instância Homebridge local de desenvolvimento
+.homebridge-dev/

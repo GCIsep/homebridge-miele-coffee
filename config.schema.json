@@ -1,0 +1,112 @@
+{
+  "pluginAlias": "MieleCoffee",
+  "pluginType": "platform",
+  "singular": true,
+  "customUi": true,
+  "headerDisplay": "Máquinas de café Miele (CM6360) via Miele 3rd Party API. Use o botão **Login Miele** acima para autorizar o plugin e **Descobrir bebidas** para obter os programIds.",
+  "footerDisplay": "O MobileStart tem de ser ativado na própria máquina. O plugin nunca o ativa remotamente.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Nome",
+        "type": "string",
+        "default": "Miele Coffee",
+        "required": true
+      },
+      "clientId": {
+        "title": "Client ID",
+        "type": "string",
+        "required": true,
+        "description": "Da sua conta em developer.miele.com."
+      },
+      "clientSecret": {
+        "title": "Client Secret",
+        "type": "string",
+        "required": true,
+        "x-schema-form": { "type": "password" }
+      },
+      "authProvider": {
+        "title": "Servidor de login Miele",
+        "type": "string",
+        "default": "new",
+        "oneOf": [
+          { "title": "Novo (UE, incluindo Portugal) – recomendado", "enum": ["new"] },
+          { "title": "Antigo (restantes países)", "enum": ["legacy"] }
+        ]
+      },
+      "country": {
+        "title": "País da conta Miele (só servidor antigo)",
+        "type": "string",
+        "placeholder": "pt-PT",
+        "condition": { "functionBody": "return model.authProvider === 'legacy';" }
+      },
+      "redirectUri": {
+        "title": "Redirect URI",
+        "type": "string",
+        "placeholder": "http://localhost/miele-coffee-callback",
+        "description": "Tem de ser igual ao registado na Miele, se o portal pediu um. Deixe vazio para usar o valor por omissão."
+      },
+      "language": {
+        "title": "Língua dos textos da Miele",
+        "type": "string",
+        "default": "pt",
+        "oneOf": [
+          { "title": "Português", "enum": ["pt"] },
+          { "title": "English", "enum": ["en"] },
+          { "title": "Deutsch", "enum": ["de"] }
+        ]
+      },
+      "beverages": {
+        "title": "Bebidas",
+        "description": "Cada bebida aparece como um interruptor no HomeKit. Obtenha o programId com \"Descobrir bebidas\" (MobileStart ativo na máquina).",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "title": "Nome no HomeKit", "type": "string", "required": true, "placeholder": "Cappuccino" },
+            "programId": { "title": "programId", "type": "integer", "required": true },
+            "deviceId": { "title": "deviceId (opcional, se tiver várias máquinas)", "type": "string" }
+          }
+        }
+      },
+      "schedules": {
+        "title": "Agendamentos internos (opcional)",
+        "description": "Alternativa às automações HomeKit. Hora local do sistema. Dias: 0 = domingo … 6 = sábado.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "enabled": { "title": "Ativo", "type": "boolean", "default": true },
+            "time": { "title": "Hora (HH:MM)", "type": "string", "required": true, "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d$", "placeholder": "07:30" },
+            "days": {
+              "title": "Dias",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "oneOf": [
+                  { "title": "Domingo", "enum": [0] },
+                  { "title": "Segunda", "enum": [1] },
+                  { "title": "Terça", "enum": [2] },
+                  { "title": "Quarta", "enum": [3] },
+                  { "title": "Quinta", "enum": [4] },
+                  { "title": "Sexta", "enum": [5] },
+                  { "title": "Sábado", "enum": [6] }
+                ]
+              }
+            },
+            "beverage": { "title": "Bebida (nome igual ao de cima)", "type": "string", "required": true },
+            "deviceId": { "title": "deviceId (opcional)", "type": "string" }
+          }
+        }
+      },
+      "exposePowerSwitch": {
+        "title": "Mostrar interruptor ligar/desligar",
+        "type": "boolean",
+        "default": false,
+        "description": "Só funciona se a Miele disponibilizar as ações powerOn/powerOff para a máquina."
+      }
+    }
+  }
+}

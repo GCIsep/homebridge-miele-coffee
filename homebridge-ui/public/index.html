@@ -1,0 +1,141 @@
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title">1. Login Miele</h5>
+    <p id="authStatus" class="mb-2">A verificar…</p>
+    <p class="small text-muted mb-2">
+      Preencha primeiro o Client ID e o Client Secret (formulário abaixo). Depois clique em <b>Login Miele</b>,
+      entre com a conta da app Miele e escolha a máquina de café. No fim o browser vai para um endereço que
+      <b>não abre</b> (<code id="redirectHint">http://localhost/…</code>): copie esse URL completo da barra de
+      endereço e cole-o aqui.
+    </p>
+    <button id="loginBtn" class="btn btn-primary">Login Miele</button>
+    <div id="pasteBox" class="mt-3" style="display:none">
+      <input id="redirectInput" class="form-control mb-2" placeholder="Cole aqui o URL (…?code=…&state=…)">
+      <button id="saveBtn" class="btn btn-success">Guardar autorização</button>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title">2. Descobrir máquinas e bebidas</h5>
+    <p class="small text-muted mb-2">
+      Ative o <b>MobileStart</b> na máquina antes de pedir a lista de bebidas (a Miele só a devolve assim).
+      Clique em <b>Adicionar</b> para pôr uma bebida na configuração; depois carregue em <b>Guardar</b>
+      e reinicie a Homebridge.
+    </p>
+    <button id="devicesBtn" class="btn btn-secondary">Descobrir</button>
+    <div id="devicesOut" class="mt-3"></div>
+  </div>
+</div>
+
+<script>
+  (async () => {
+    let config = {};
+    const loadConfig = async () => {
+      const configs = await homebridge.getPluginConfig();
+      config = configs[0] || { platform: 'MieleCoffee', name: 'Miele Coffee' };
+    };
+    await loadConfig();
+    homebridge.showSchemaForm();
+    window.homebridge.addEventListener('configChanged', (event) => {
+      config = event.data[0] || config;
+    });
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const authStatus = document.getElementById('authStatus');
+
+    const refreshStatus = async () => {
+      const s = await homebridge.request('/status');
+      authStatus.innerHTML = s.authorized
+        ? '<span class="text-success">✔ Autorizado.</span> Pode repetir o login para trocar de conta.'
+        : '<span class="text-warning">✖ Ainda não autorizado.</span>';
+    };
+    await refreshStatus();
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      try {
+        const { url, redirectUri } = await homebridge.request('/auth-url', config);
+        document.getElementById('redirectHint').textContent = redirectUri;
+        document.getElementById('pasteBox').style.display = '';
+        window.open(url, '_blank');
+      } catch (e) {
+        homebridge.toast.error(e.message, 'Login Miele');
+      }
+    });
+
+    document.getElementById('saveBtn').addEventListener('click', async () => {
+      homebridge.showSpinner();
+      try {
+        await homebridge.request('/exchange', { config, redirect: document.getElementById('redirectInput').value });
+        document.getElementById('redirectInput').value = '';
+        document.getElementById('pasteBox').style.display = 'none';
+        homebridge.toast.success('Autorização guardada. Reinicie a Homebridge.', 'Login Miele');
+        await refreshStatus();
+      } catch (e) {
+        homebridge.toast.error(e.message, 'Login Miele');
+      } finally {
+        homebridge.hideSpinner();
+      }
+    });
+
+    const out = document.getElementById('devicesOut');
+
+    const addBeverage = async (deviceId, name, programId) => {
+      await loadConfig();
+      config.beverages = config.beverages || [];
+      if (config.beverages.some((b) => Number(b.programId) === programId && (!b.deviceId || b.deviceId === deviceId))) {
+        homebridge.toast.info(`${name} já está na configuração.`);
+        return;
+      }
+      config.beverages.push({ name, programId, deviceId });
+      await homebridge.updatePluginConfig([config]);
+      homebridge.toast.success(`${name} adicionada. Carregue em Guardar.`);
+    };
+
+    const showPrograms = async (deviceId, container) => {
+      container.innerHTML = 'A carregar…';
+      try {
+        const programs = await homebridge.request('/programs', { config, deviceId });
+        if (!programs || programs.length === 0) {
+          container.innerHTML = '<p class="text-warning">A máquina não devolveu bebidas. O MobileStart está ativo?</p>';
+          return;
+        }
+        container.innerHTML = '<table class="table table-sm"><thead><tr><th>Bebida</th><th>programId</th><th></th></tr></thead><tbody>' +
+          programs.map((p) => `<tr><td>${esc(p.program)}</td><td>${esc(p.programId)}</td>` +
+            `<td><button class="btn btn-sm btn-outline-primary" data-id="${esc(p.programId)}" data-name="${esc(p.program)}">Adicionar</button></td></tr>`).join('') +
+          '</tbody></table>';
+        container.querySelectorAll('button[data-id]').forEach((btn) => btn.addEventListener('click', () =>
+          addBeverage(deviceId, btn.dataset.name, Number(btn.dataset.id))));
+      } catch (e) {
+        container.innerHTML = `<p class="text-danger">${esc(e.message)}</p>`;
+      }
+    };
+
+    document.getElementById('devicesBtn').addEventListener('click', async () => {
+      out.innerHTML = 'A carregar…';
+      try {
+        const devices = await homebridge.request('/devices', config);
+        if (devices.length === 0) {
+          out.innerHTML = '<p>Nenhum aparelho autorizado nesta conta.</p>';
+          return;
+        }
+        out.innerHTML = '';
+        for (const d of devices) {
+          const div = document.createElement('div');
+          div.className = 'border rounded p-2 mb-2';
+          div.innerHTML = `<b>${esc(d.name)}</b> <span class="text-muted">(${esc(d.typeName)} · tipo ${esc(d.type)})</span><br>` +
+            `<small>deviceId: <code>${esc(d.id)}</code> · estado: ${esc(d.status)} · MobileStart: ${d.mobileStart === true ? '✔ ativo' : '✖ desligado'}</small>` +
+            (d.isCoffee ? '<div><button class="btn btn-sm btn-primary mt-2">Ver bebidas</button><div class="mt-2"></div></div>' : '');
+          out.appendChild(div);
+          if (d.isCoffee) {
+            const [btn, target] = [div.querySelector('button'), div.querySelector('div > div')];
+            btn.addEventListener('click', () => showPrograms(d.id, target));
+          }
+        }
+      } catch (e) {
+        out.innerHTML = `<p class="text-danger">${esc(e.message)}</p>`;
+      }
+    });
+  })();
+</script>
